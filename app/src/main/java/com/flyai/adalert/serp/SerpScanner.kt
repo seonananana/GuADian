@@ -77,6 +77,8 @@ class SerpScanner {
 
         /** 검색 결과 페이지로 볼 주소 조각 */
         private val SEARCH_URL_MARKERS = listOf(
+            // DEMO: 시연 녹화용 가짜 검색 결과 페이지 (adb reverse tcp:8080). 녹화 뒤 삭제
+            "localhost:8080/search",
             "google.com/search", "google.co.kr/search", "google.com/webhp",
             "search.naver.com", "search.daum.net", "m.search.naver.com",
             "bing.com/search", "duckduckgo.com/?q", "search.yahoo.co"

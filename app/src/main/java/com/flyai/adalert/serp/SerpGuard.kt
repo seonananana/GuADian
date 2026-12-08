@@ -119,6 +119,10 @@ internal class SerpGuard(
     /** 이 시각까지는 관문을 붙이지 않음 — 재생한 제스처를 되먹지 않도록 */
     private var replayUntil = 0L
 
+    /** DEMO: 마지막으로 관문을 누른 자리. 「그래도 보기」가 같은 자리를 다시 누른다 */
+    private var demoTapX = 0f
+    private var demoTapY = 0f
+
     private val autoDismiss = Runnable {
         Log.i(SERP_TAG, "serp 설명 시트 자동 종료 (${SHEET_MAX_MS / 1000}초)")
         closeSheet()
@@ -186,7 +190,13 @@ internal class SerpGuard(
             MotionEvent.ACTION_MOVE ->
                 if (!dragged && hypot(e.rawX - downX, e.rawY - downY) > touchSlop) dragged = true
 
-            MotionEvent.ACTION_UP -> if (dragged) replaySwipe(v, e) else openSheet(guard)
+            MotionEvent.ACTION_UP -> if (dragged) replaySwipe(v, e) else {
+                // DEMO: 누른 자리를 기억해 둔다. 관문의 rect는 직전 스캔 시점 값이라
+                // 시트를 보는 동안 화면이 다시 그려지면 어긋난다. 녹화 뒤 삭제
+                demoTapX = e.rawX
+                demoTapY = e.rawY
+                openSheet(guard)
+            }
         }
         return true
     }
@@ -250,6 +260,20 @@ internal class SerpGuard(
         panels.remove(key)
         runCatching { windowManager.removeView(v) }
         guarded = guarded.filterNot { it.key == key }
+    }
+
+    /**
+     * DEMO: 관문을 통과시켜 실제로 페이지에 들어간다. 시연 녹화 전용 — 녹화 뒤 삭제.
+     *
+     * 관문 창을 먼저 걷지 않으면 재생한 탭을 그 창이 그대로 다시 먹는다([replaySwipe]와
+     * 같은 이유). 점 하나짜리 경로는 제스처가 거부될 수 있어 1px 선으로 만든다.
+     */
+    private fun demoProceed(guard: Guard) {
+        panels[guard.key]?.let { dropPanel(it) }
+        val x = if (demoTapX > 0f) demoTapX else guard.rect.exactCenterX()
+        val y = if (demoTapY > 0f) demoTapY else guard.rect.exactCenterY()
+        replayUntil = SystemClock.uptimeMillis() + REPLAY_WAIT_MS + REPLAY_MIN_MS + REPLAY_GAP_MS
+        handler.postDelayed({ replayNow(x, y, x + 1f, y, REPLAY_MIN_MS) }, REPLAY_WAIT_MS)
     }
 
     /**
@@ -447,6 +471,14 @@ internal class SerpGuard(
                 Log.i(SERP_TAG, "serp 시트 닫힘 — 사용자가 '돌아가기'")
                 closeSheet()
             }, LinearLayout.LayoutParams(0, dp(52), 1f))
+            // DEMO: 시연 녹화용 임시 버튼. 관문을 걷고 원래 자리를 다시 눌러
+            // 실제로 페이지에 들어간다 — APK 차단 단계까지 이어 찍기 위한 통로.
+            // 녹화 뒤 이 addView와 demoProceed()를 함께 삭제
+            addView(bandButton("그래도 보기", BUTTON_HIGH, filled = false) {
+                Log.i(SERP_TAG, "DEMO — 사용자가 '그래도 보기'")
+                closeSheet()
+                demoProceed(guard)
+            }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { leftMargin = dp(10) })
         })
     }
 

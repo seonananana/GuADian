@@ -29,7 +29,8 @@
 9. [Verification](#9-verification)
 10. [Deployment Status](#10-deployment-status)
 11. [Project Notes](#11-project-notes)
-12. [Docs](#12-docs)
+12. [Model Evaluation & Fine-tuning](#12-model-evaluation--fine-tuning)
+13. [Docs](#13-docs)
 
 ---
 
@@ -285,7 +286,48 @@ python eval.py --server http://127.0.0.1:8000 --fresh --stream
 
 ---
 
-## 12. Docs
+## 12. Model Evaluation & Fine-tuning
+
+운영 판정 모델(`claude-haiku-4-5`)을 고르고 검증하기 위한 실험은 별도 독립 저장소
+[GuADian23-model-compare](https://github.com/SKT-FLY-AI-TEAM-6/GuADian23-model-compare)에서
+진행했습니다. 실제 판정에 쓰인 것과 동일한 고정 입력(`tool_outputs` 스냅샷, 봉인된 판정
+기준)으로 Claude / Gemini / OpenAI를 비교하고, 이후 오픈웨이트 모델(Qwen) 파인튜닝까지 같은
+기준으로 이어 붙였습니다.
+
+### 3사 모델 비교
+
+같은 입력·같은 판정 기준으로 세 provider를 돌려 `results/merged/compare_*.jsonl`로
+병합하고, 사람이 확정한 정답(gold)과 대조해 정확도를 냅니다. 일치율(셋이 서로 얼마나
+같은가)과 정확도(누가 더 맞는가)를 구분하고, gold 251건 중 220건이 3사 합의로 자동
+확정된 순환 구간이라 **사람이 직접 확정한 29건**에서만 변별력이 나옵니다.
+
+| 모델 | 정확도 (사람 확정 29건, 3클래스) |
+| :-- | --: |
+| `gemini-3.1-pro-preview` | 21 / 29 · 72.4% |
+| `claude-haiku-4-5` (운영 모델) | 16 / 29 · 55.2% |
+| `gpt-5` | 15 / 29 · 51.7% |
+
+등급(LOW < MEDIUM < HIGH)에 순서가 있어 정확도와 별도로 미탐·과탐을 나눠 보고, 스키마를
+못 지킨 응답(`parse_fail`)은 오답이 아니라 분모에서 제외해 판단력과 형식 실패를 분리합니다.
+
+### Qwen 파인튜닝용 학습셋
+
+같은 gold 데이터를 LOW 대 MEDIUM·HIGH 2클래스로 묶어 학습셋을 만들고, Qwen 등 오픈웨이트
+모델의 파인튜닝용으로 `train` / `val` / `test`(label×source 계층 분할, 5-fold)로 내보냅니다.
+입력은 3사에 실제로 보낸 프롬프트와 **문자 단위로 동일**하게 유지해(Qwen 계열은 컨텍스트가
+넉넉해 자르지 않음) 위 3사 비교표와 같은 기준에서 점수를 낼 수 있게 했습니다.
+
+```bash
+python build_trainset.py --tag 0831
+python export_qwen.py --out share/qwen_0831
+```
+
+학습·평가 데이터는 페이지 본문 원문을 담고 있어 저장소에 커밋하지 않고 팀 내부로만
+전달합니다. 자세한 설계와 채점 기준은 위 저장소의 README를 참고하세요.
+
+---
+
+## 13. Docs
 
 - <kbd>「기능 명세」</kbd> - [docs/spec.md](docs/spec.md)
 - <kbd>「광고 판정 기준」</kbd> - [docs/judge.md](docs/judge.md)

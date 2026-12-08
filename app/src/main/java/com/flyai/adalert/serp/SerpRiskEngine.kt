@@ -61,6 +61,9 @@ class SerpRiskEngine(
 
         /** 한 배치의 최대 항목 수. 화면에 보이는 결과 보통 6~8개 */
         const val MAX_BATCH = 8
+
+        /** DEMO: 시연 픽스처 호스트 표식. 녹화 뒤 삭제 */
+        const val DEMO_HOST_MARK = "sag-demo"
     }
 
     private class Entry(val verdict: SerpVerdict, val storedAt: Long)
@@ -119,6 +122,16 @@ class SerpRiskEngine(
 
         for (i in results.indices) {
             val host = results[i].host
+            // DEMO: 시연 녹화용. 판정 서버는 폰의 localhost를 읽을 수 없어 이 호스트만
+            // 규칙보다 먼저 위험으로 확정한다. 녹화 뒤 이 블록 삭제
+            if (DEMO_HOST_MARK in host.lowercase()) {
+                resolved[i] = SerpVerdict.of(
+                    RiskCategory.MALWARE_OR_UNWANTED_APP, 92,
+                    "앱 설치를 유도하는 곳이에요", SerpVerdict.SOURCE_RULE
+                )
+                store(host, resolved[i]!!)
+                continue
+            }
             val byRule = SerpRules.resolve(ruleSignals[i])
             if (byRule != null) {
                 resolved[i] = byRule

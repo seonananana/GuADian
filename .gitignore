@@ -36,3 +36,9 @@ server/judgments.db
 # 배포 산출물 — 배포마다 재생성
 /deploy.zip
 /rollback.zip
+
+# 서명 키 — 각자 받아서 넣는 파일 (저장소에 담지 않음)
+keystore/
+
+# DEMO: 시연 녹화용 임시 픽스처 (저장소에 담지 않음)
+demo/

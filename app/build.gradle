@@ -15,6 +15,20 @@ android {
         versionCode 1
         versionName "1.0"
     }
+    // 서명 키를 팀 공용으로. 노트북마다 키가 다르면 남이 빌드한 앱이 내 앱을 덮어쓰지
+    // 못해 지웠다 깔아야 하고, 그때 로그인도 같이 날아간다. 키 파일은 저장소에 담지 않고
+    // 각자 받아 keystore/ 에 넣는다 — 없으면 예전처럼 각자의 ~/.android 키로 빌드된다.
+    def sharedDebugKey = rootProject.file('keystore/debug.keystore')
+    signingConfigs {
+        debug {
+            if (sharedDebugKey.exists()) {
+                storeFile sharedDebugKey
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
